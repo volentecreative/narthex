@@ -130,7 +130,10 @@ console.log('drawer');
   ok(await page.evaluate(() => document.activeElement !== document.querySelector('[vci-modal="open"][vci-modal-key="filters"]')), 'close(key, false) does not restore focus');
   ok(await page.$eval('.drawer', (e) => e.getAttribute('vci-modal-state') === 'closing'), 'close marks the host closing, not gone');
   ok(await page.$eval('.drawer-panel', (e) => getComputedStyle(e).animationName === 'vci-modal-sheet-out'), 'exit slides the panel back down');
-  ok(await timing('.drawer-panel') === entering, `exit matches the entrance timing (${entering})`);
+  // Same duration as the entrance, but an accelerating curve: an ease-out exit
+  // is visually over in its first third and then just sits there.
+  const leaving = await timing('.drawer-panel');
+  ok(leaving.split(' ')[0] === entering.split(' ')[0] && /cubic-bezier\(0\.5, 0, 0\.9, 0\.6\)/.test(leaving), `exit keeps the entrance duration and accelerates out (${leaving})`);
   ok(await page.evaluate(() => !vci.modal.isOpen('filters') && !vci.modal.openHosts().length), 'a leaving host does not report itself open');
   await page.waitForTimeout(400);
   ok(await page.$eval('.drawer', (e) => !e.hasAttribute('vci-modal-state') && !e.classList.contains('is-visible')), 'state attribute and open class both cleared once the exit lands');
