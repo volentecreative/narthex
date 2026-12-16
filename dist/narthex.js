@@ -1,4 +1,4 @@
-/*! narthex v0.9.0 — all modules — https://github.com/volentecreative/narthex
+/*! narthex v0.9.1 — all modules — https://github.com/volentecreative/narthex
  * Attribute-driven utilities for Webflow. MIT. */
 /* narthex core — shared plumbing every module uses.
  *
@@ -19,7 +19,7 @@
   var vci = w.vci = w.vci || {};
   if (vci.__core) return;
   vci.__core = true;
-  vci.version = '0.9.0';
+  vci.version = '0.9.1';
 
   // Set window.vci = { prefix: 'acme' } BEFORE the script loads to rebrand
   // every attribute. Everything below reads P rather than the literal.
@@ -891,24 +891,27 @@ vci.define('accordion', function (vci) {
     if (!silent) vci.emit(item, 'accordion:toggle', { item: item, open: open });
   }
   function open(item) {
-    var g = vci.closest(item.parentNode, M, 'group');
+    var g = vci.closest(item.parentNode, M, 'group'), list = [{ item: item, opening: true }];
     if (g && vci.bool(vci.config(M, 'single', 'false', g), false)) {
       vci.all(M, 'item', g).forEach(function (o) {
-        if (o !== item && vci.closest(o.parentNode, M, 'group') === g) change(o, false);
+        if (o !== item && vci.closest(o.parentNode, M, 'group') === g) list.push({ item: o, opening: false });
       });
     }
-    change(item, true);
+    change(list);
   }
-  function close(item) { change(item, false); }
+  function close(item) { change([{ item: item, opening: false }]); }
 
   /* ---------- motion="flip" ----------
-     The body is held open (1fr) for the whole run, so layout changes once.
-     The item scales from the start height to the end height, its children
-     counter-scale so nothing stretches, and everything below it translates
-     by the same amount. Keyframes are sampled through the CSS curve, so the
-     motion matches the grid-rows transition. Composite "add" lets two runs
-     (single mode) stack on the same elements. */
-  var RUN = '__vciAccordionFlip';
+     The bodies are held open (1fr) for the whole run, so layout changes once.
+     Each changing item scales from its start height to its end height, its
+     children counter-scale so nothing stretches, and everything below
+     translates by the sum of the height changes above it. Keyframes are
+     sampled through the CSS curve, so the motion matches the grid-rows
+     transition. Every element gets exactly one transform animation with the
+     default "replace" composite: WebKit only hands replace-composite
+     transform animations to the compositor, and anything it keeps on the
+     main thread runs at 60fps on a 120Hz iPhone. */
+  var running = null;
   function curve(x1, y1, x2, y2) {
     function b(t, a, c) { return 3 * a * t * (1 - t) * (1 - t) + 3 * c * t * t * (1 - t) + t * t * t; }
     return function (x) {
@@ -924,10 +927,10 @@ vci.define('accordion', function (vci) {
     return vci.config(M, 'motion', 'css', item) === 'flip' && !!item.animate &&
       !matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
-  function below(item, edge) {
-    var out = [];
+  function below(item, edge, out) {
     for (var el = item; el && el !== d.body; el = el.parentElement) {
       for (var s = el.nextElementSibling; s; s = s.nextElementSibling) {
+        if (out.indexOf(s) !== -1) continue;
         var cs = getComputedStyle(s);
         if (cs.display === 'none' || cs.position === 'fixed' || cs.position === 'sticky') continue;
         if (s.getBoundingClientRect().top >= edge - 1) out.push(s);
@@ -935,70 +938,117 @@ vci.define('accordion', function (vci) {
     }
     return out;
   }
-  function flip(item, opening) {
-    var b = bodyOf(item);
-    var prev = item[RUN], from = null;
-    if (prev) { from = prev.now(); prev.stop(); }
-    if (!b) { setOpen(item, opening); return; }
-    var keep = { t: b.style.transition, g: b.style.gridTemplateRows, o: item.style.overflow, to: item.style.transformOrigin };
-    b.style.transition = 'none';
-    b.style.gridTemplateRows = '1fr';
-    setOpen(item, opening);
-    var r = item.getBoundingClientRect(), full = r.height, bodyBox = b.getBoundingClientRect();
-    var shut = full - bodyBox.height;
-    if (from == null) from = opening ? shut : full;
-    var to = opening ? full : shut;
-    var dur = ms(vci.config(M, 'duration', '300ms', item));
+  function flip(list) {
+    var dur = ms(vci.config(M, 'duration', '300ms', list[0].item));
+    // A run already moving keeps going: its items restart from where they are.
+    if (running) {
+      var t = running.progress();
+      running.list.forEach(function (x) {
+        var cur = x.from + (x.to - x.from) * EASE(t);
+        var again = list.filter(function (c) { return c.item === x.item; })[0];
+        if (again) again.cur = cur; else list.push({ item: x.item, opening: x.opening, cur: cur, carried: true });
+      });
+      running.stop();
+    }
+    list = list.filter(function (x) { return x.body = bodyOf(x.item); });
+    list.forEach(function (x) {
+      var b = x.body, it = x.item;
+      x.keep = { t: b.style.transition, g: b.style.gridTemplateRows, o: it.style.overflow, to: it.style.transformOrigin };
+      b.style.transition = 'none';
+      b.style.gridTemplateRows = '1fr';
+      if (!x.carried) setOpen(it, x.opening);
+    });
+    var kids = [];
     function restore() {
       // Rows settle while transitions are still off, so the class's own
       // grid-rows transition can't replay the change.
-      b.style.gridTemplateRows = keep.g; void b.offsetHeight; b.style.transition = keep.t;
-      item.style.overflow = keep.o; item.style.transformOrigin = keep.to;
+      list.forEach(function (x) { x.body.style.gridTemplateRows = x.keep.g; });
+      void d.body.offsetHeight;
+      list.forEach(function (x) {
+        x.body.style.transition = x.keep.t;
+        x.item.style.overflow = x.keep.o; x.item.style.transformOrigin = x.keep.to;
+      });
       kids.forEach(function (k) { k.el.style.transformOrigin = k.to; });
     }
-    var kids = [];
-    if (!full || Math.abs(to - from) < 1) { restore(); return; }
-
-    var N = Math.max(12, Math.round(dur / 5)), steps = [];
-    for (var i = 0; i <= N; i++) steps.push(from + (to - from) * EASE(i / N));
-    var opts = { duration: dur, easing: 'linear', composite: 'add', fill: 'forwards' };
-    var anims = [];
-    function play(el, frame) {
-      anims.push(el.animate(steps.map(function (h, i) { return { offset: i / N, transform: frame(h) }; }), opts));
-    }
-
     // Measure everything before the first animation starts: a running scale
-    // on the item would skew every child's box.
-    var parts = Array.prototype.map.call(item.children, function (el) {
-      var cr = el.getBoundingClientRect();
-      return { el: el, c: cr.top - r.top, trailing: !el.contains(b) && cr.top >= bodyBox.bottom - 0.5 };
-    });
-    var rest = below(item, r.bottom);
-    item.style.overflow = 'clip';
-    item.style.transformOrigin = '50% 0';
-    play(item, function (h) { return 'scaleY(' + h / full + ')'; });
-    parts.forEach(function (p) {
-      kids.push({ el: p.el, to: p.el.style.transformOrigin });
-      p.el.style.transformOrigin = '50% 0';
-      play(p.el, function (h) {
-        var s = h / full, v = p.trailing ? p.c + h - full : p.c;
-        return 'translateY(' + (v / s - p.c) + 'px) scaleY(' + 1 / s + ')';
+    // on an item would skew every box inside it.
+    list.forEach(function (x) {
+      x.r = x.item.getBoundingClientRect(); x.full = x.r.height;
+      var bb = x.body.getBoundingClientRect(), shut = x.full - bb.height;
+      x.from = x.cur != null ? x.cur : (x.opening ? shut : x.full);
+      x.to = x.opening ? x.full : shut;
+      x.parts = Array.prototype.map.call(x.item.children, function (el) {
+        var cr = el.getBoundingClientRect();
+        return { el: el, c: cr.top - x.r.top, trailing: !el.contains(x.body) && cr.top >= bb.bottom - 0.5 };
       });
     });
-    rest.forEach(function (el) {
-      play(el, function (h) { return 'translateY(' + (h - full) + 'px)'; });
+    list = list.filter(function (x) { return x.full && Math.abs(x.to - x.from) >= 1; });
+    if (!list.length) { restore(); return; }
+    var rest = [];
+    list.forEach(function (x) { below(x.item, x.r.bottom, rest); });
+    list.forEach(function (x) { if (rest.indexOf(x.item) === -1) rest.push(x.item); });
+    var tops = rest.map(function (el) { return el.getBoundingClientRect().top; });
+
+    var N = Math.max(12, Math.round(dur / 5)), opts = { duration: dur, easing: 'linear', fill: 'forwards' };
+    list.forEach(function (x) {
+      x.h = [];
+      for (var i = 0; i <= N; i++) x.h.push(x.from + (x.to - x.from) * EASE(i / N));
+    });
+    var anims = [];
+    function play(el, frame) {
+      var k = [];
+      for (var i = 0; i <= N; i++) k.push({ offset: i / N, transform: frame(i) });
+      anims.push(el.animate(k, opts));
+    }
+    // What moves an element already moves everything inside it: an item in a
+    // CMS wrapper that is itself below the change takes only what its
+    // wrapper doesn't.
+    var lifts = rest.map(function (el, n) {
+      return list.filter(function (x) { return x.item !== el && x.r.bottom <= tops[n] + 1; });
+    });
+    rest.forEach(function (el, n) {
+      var own = list.filter(function (x) { return x.item === el; })[0];
+      var up = el.parentElement, a = -1;
+      while (up && a === -1) { a = rest.indexOf(up); up = up.parentElement; }
+      var above = lifts[n].filter(function (x) { return a === -1 || lifts[a].indexOf(x) === -1; });
+      if (own) { own.item.style.overflow = 'clip'; own.item.style.transformOrigin = '50% 0'; }
+      play(el, function (i) {
+        var dy = 0;
+        above.forEach(function (x) { dy += x.h[i] - x.full; });
+        return 'translateY(' + dy + 'px)' + (own ? ' scaleY(' + own.h[i] / own.full + ')' : '');
+      });
+    });
+    list.forEach(function (x) {
+      x.parts.forEach(function (p) {
+        kids.push({ el: p.el, to: p.el.style.transformOrigin });
+        p.el.style.transformOrigin = '50% 0';
+        play(p.el, function (i) {
+          var h = x.h[i], s = h / x.full, v = p.trailing ? p.c + h - x.full : p.c;
+          return 'translateY(' + (v / s - p.c) + 'px) scaleY(' + 1 / s + ')';
+        });
+      });
     });
 
-    var run = {
-      now: function () { var t = anims[0].currentTime || 0; return from + (to - from) * EASE(Math.min(1, t / dur)); },
-      stop: function () { anims.forEach(function (a) { a.onfinish = null; a.cancel(); }); restore(); item[RUN] = null; }
+    var run = running = {
+      list: list,
+      progress: function () { return Math.min(1, (anims[0].currentTime || 0) / dur); },
+      stop: function () {
+        anims.forEach(function (a) { a.onfinish = null; a.cancel(); });
+        restore();
+        if (running === run) running = null;
+      }
     };
-    item[RUN] = run;
     anims[0].onfinish = run.stop;
   }
-  function change(item, opening) {
-    var isOpen = item.getAttribute(A('accordion-state')) === 'open';
-    if (flipOn(item) && (isOpen !== opening || item[RUN])) flip(item, opening); else setOpen(item, opening);
+  function change(list) {
+    list = list.filter(function (x) {
+      var isOpen = x.item.getAttribute(A('accordion-state')) === 'open';
+      var moving = running && running.list.some(function (r) { return r.item === x.item; });
+      if (isOpen === x.opening && !moving) return false;
+      if (!flipOn(x.item)) { setOpen(x.item, x.opening); return false; }
+      return true;
+    });
+    if (list.length) flip(list);
   }
   function toggle(item) {
     if (item.getAttribute(A('accordion-state')) === 'open') close(item); else open(item);
