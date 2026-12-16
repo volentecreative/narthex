@@ -1,4 +1,4 @@
-/*! narthex v0.9.2 — words — https://github.com/volentecreative/narthex
+/*! narthex v0.9.3 — words — https://github.com/volentecreative/narthex
  * Attribute-driven utilities for Webflow. MIT. */
 /* narthex core — shared plumbing every module uses.
  *
@@ -19,7 +19,7 @@
   var vci = w.vci = w.vci || {};
   if (vci.__core) return;
   vci.__core = true;
-  vci.version = '0.9.2';
+  vci.version = '0.9.3';
 
   // Set window.vci = { prefix: 'acme' } BEFORE the script loads to rebrand
   // every attribute. Everything below reads P rather than the literal.

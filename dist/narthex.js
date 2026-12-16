@@ -1,4 +1,4 @@
-/*! narthex v0.9.2 — all modules — https://github.com/volentecreative/narthex
+/*! narthex v0.9.3 — all modules — https://github.com/volentecreative/narthex
  * Attribute-driven utilities for Webflow. MIT. */
 /* narthex core — shared plumbing every module uses.
  *
@@ -19,7 +19,7 @@
   var vci = w.vci = w.vci || {};
   if (vci.__core) return;
   vci.__core = true;
-  vci.version = '0.9.2';
+  vci.version = '0.9.3';
 
   // Set window.vci = { prefix: 'acme' } BEFORE the script loads to rebrand
   // every attribute. Everything below reads P rather than the literal.
@@ -927,14 +927,22 @@ vci.define('accordion', function (vci) {
     return vci.config(M, 'motion', 'css', item) === 'flip' && !!item.animate &&
       !matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
+  function pinned(cs) { return cs.position === 'fixed' || cs.position === 'sticky'; }
+  // A transform on an element turns it into the containing block of any fixed
+  // child (a back-to-top button in the footer would ride along off screen), so
+  // an element holding a fixed or sticky descendant is moved by its children.
+  function take(s, edge, out) {
+    if (out.indexOf(s) !== -1) return;
+    var cs = getComputedStyle(s);
+    if (cs.display === 'none' || pinned(cs)) return;
+    if (cs.display !== 'contents' && s.getBoundingClientRect().top < edge - 1) return;
+    var holds = cs.display === 'contents' || Array.prototype.some.call(s.querySelectorAll('*'), function (k) { return pinned(getComputedStyle(k)); });
+    if (!holds) { out.push(s); return; }
+    for (var k = s.firstElementChild; k; k = k.nextElementSibling) take(k, edge, out);
+  }
   function below(item, edge, out) {
     for (var el = item; el && el !== d.body; el = el.parentElement) {
-      for (var s = el.nextElementSibling; s; s = s.nextElementSibling) {
-        if (out.indexOf(s) !== -1) continue;
-        var cs = getComputedStyle(s);
-        if (cs.display === 'none' || cs.position === 'fixed' || cs.position === 'sticky') continue;
-        if (s.getBoundingClientRect().top >= edge - 1) out.push(s);
-      }
+      for (var s = el.nextElementSibling; s; s = s.nextElementSibling) take(s, edge, out);
     }
     return out;
   }
