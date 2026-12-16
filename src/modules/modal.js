@@ -279,19 +279,24 @@ vci.define('modal', function (vci) {
       // drops, so there is no frame of the panel snapping back before it goes;
       // the state attribute comes off at the same moment, so nothing lingers
       // to outrank a drawer's inline drag transform later.
+      // Exits accelerate (ease-in). The entrance's ease-out curve does most of
+      // its travel in the first third, so on the way out the panel was gone
+      // after ~100ms and the host then sat invisible for the rest of the
+      // duration before the class dropped: it read as no animation, just a
+      // delay. An accelerating curve spends the duration visibly leaving.
       '@keyframes vci-modal-fade-out{to{opacity:0}}' +
       '@keyframes vci-modal-rise-out{to{opacity:0;transform:translateY(.75rem)}}' +
       '@keyframes vci-modal-sheet-out{to{transform:translateY(100%)}}' +
       CL + '{pointer-events:none}' +
       everyExit + '{animation-duration:var(--vci-modal-exit,var(--vci-modal-enter,300ms));' +
-        'animation-timing-function:cubic-bezier(.2,.8,.2,1);animation-fill-mode:forwards}' +
-      exitBacks.join(',') + '{animation-name:vci-modal-fade-out;animation-timing-function:ease}' +
+        'animation-timing-function:cubic-bezier(.4,0,1,1);animation-fill-mode:forwards}' +
+      exitBacks.join(',') + '{animation-name:vci-modal-fade-out;animation-timing-function:ease-in}' +
       exitSel('fade') + ' ' + part + '{animation-name:vci-modal-fade-out}' +
       exitSel('rise') + ' ' + part + '{animation-name:vci-modal-rise-out}' +
       exitSel('sheet') + ' ' + part + '{animation-name:vci-modal-rise-out}' +
       '@media ' + mq + '{' + exitSel('sheet') + ' ' + part +
         '{animation-name:vci-modal-sheet-out;' +
-        'animation-timing-function:cubic-bezier(.2,.9,.25,1)}}' +
+        'animation-timing-function:cubic-bezier(.5,0,.9,.6)}}' +
       '@media (prefers-reduced-motion:reduce){' + every + ',' + everyExit + '{animation:none}}');
   }
   var enterArmed = new WeakMap();
