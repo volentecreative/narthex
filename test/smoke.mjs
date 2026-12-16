@@ -443,6 +443,16 @@ console.log('images');
   await ctx.close();
 }
 
+console.log('prefetch');
+{
+  const { page, ctx, errors } = await open();
+  const rules = await page.evaluate(() => { const s = document.querySelector('script[type="speculationrules"]'); return s && JSON.parse(s.textContent); });
+  ok(!!rules && rules.prefetch[0].eagerness === 'moderate', 'speculation rules added, moderate eagerness');
+  ok(!!rules && JSON.stringify(rules).includes('[vci-prefetch=\\"false\\"]'), 'vci-prefetch="false" excluded');
+  ok(!errors.length, 'no errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+  await ctx.close();
+}
+
 console.log('bundle isolation');
 {
   const ctx = await browser.newContext();
