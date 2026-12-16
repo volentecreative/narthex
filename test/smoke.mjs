@@ -409,6 +409,40 @@ console.log('words');
   await still.ctx.close();
 }
 
+console.log('images');
+{
+  const { page, ctx, errors } = await open();
+  const r = await page.evaluate(async () => {
+    const tick = () => new Promise((res) => setTimeout(res, 120));
+    const mk = (style, parent) => {
+      const i = document.createElement('img');
+      i.srcset = 'nope-500.webp 500w, nope-1000.webp 1000w';
+      i.sizes = '100vw';
+      i.loading = 'lazy';
+      i.style.cssText = style;
+      (parent || document.body).appendChild(i);
+      return i;
+    };
+    let ev = 0; document.addEventListener('vci:images:sized', () => ev++);
+    const plain = mk('display:block;width:200px;height:100px');
+    const cover = mk('display:block;width:100px;height:300px;object-fit:cover');
+    const off = document.createElement('div'); off.setAttribute('vci-images-sizes', 'false'); document.body.appendChild(off);
+    const skipped = mk('display:block;width:200px;height:100px', off);
+    const hidden = mk('display:none;width:240px;height:100px');
+    await tick();
+    return { plain: plain.sizes, cover: cover.sizes, skipped: skipped.sizes, hidden: hidden.sizes, ev };
+  });
+  ok(r.plain === '200px', 'sizes set to rendered width (' + r.plain + ')');
+  ok(r.cover === '300px', 'object-fit cover sized to its larger side (' + r.cover + ')');
+  ok(r.skipped === '100vw', 'vci-images-sizes="false" leaves sizes alone');
+  // A file:// test cannot hold an image's download open, so the "sized once it
+  // shows" path (ResizeObserver) is checked on a real site, not here.
+  ok(r.hidden === '100vw', 'a hidden image is not sized to 0');
+  ok(r.ev === 2, 'vci:images:sized fires per image (' + r.ev + ')');
+  ok(!errors.length, 'no errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+  await ctx.close();
+}
+
 console.log('bundle isolation');
 {
   const ctx = await browser.newContext();

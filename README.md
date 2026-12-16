@@ -63,6 +63,7 @@ cannot drift.
 
 | Module | File | What it does |
 | --- | --- | --- |
+| **images** | [`src/modules/images.js`](src/modules/images.js) | On by default, no markup. Sets each `img[srcset]`'s `sizes` to the width it actually renders, so phones download Webflow's 500/800px copy instead of the full-size one. Load `dist/images.min.js` in the head so it runs before images download; the bundle includes it too. `vci-images-sizes="false"` on an image, section, or the script tag opts out. Compress images before upload as well (see below). |
 | **modal** | [`src/modules/modal.js`](src/modules/modal.js) | Modals and bottom-sheet drawers. Roles `dialog` / `drawer` / `open` / `close` / `part` / `handle` / `scrim` / `dim` / `field` / `title`. Focus trap, Escape, scroll lock, `?modal=<key>` deep links, swipe-to-dismiss, a media query that makes a drawer inline content on desktop, and an opt-in entrance/exit animation (`vci-modal-enter` / `vci-modal-exit`). |
 | **accordion** | [`src/modules/accordion.js`](src/modules/accordion.js) | Roles `item` / `trigger` / `body` / `icon` / `group`. Owns the collapse mechanics (grid-rows animation, `aria-expanded`, `inert`) and leaves the look to your classes. `vci-accordion="richtext"` converts a rich-text field: H1 → section, H2–H6 → row, `<hr>` closes a row. |
 | **nav** | [`src/modules/nav.js`](src/modules/nav.js) | `header` writes `--header-height` and `--nav-offset` to `<html>`. `menu` / `toggle` / `dim` run the mobile menu: on a Webflow navbar it watches the `w--open` class on `.w-nav-button` and owns nothing, and on a hand-built header (just divs) it owns the open class itself. Either way you get the dim, `aria-expanded`, Escape, a keyboard-operable hamburger, and the scroll lock shared with modal. |
@@ -136,6 +137,18 @@ overflows, and not past its edges. It never sets
 colours, sizes, or layout — those are Webflow classes on your elements, and the
 open-state class name (`is-visible`, `is-open`) is a setting, so it fits
 whatever the site already uses.
+
+### Images: compress before upload
+
+The images module picks the right-size copy, but Webflow's copies are made from
+whatever was uploaded, and the largest is served as-is. Guidance for editors and
+for any sync that writes images into the CMS:
+
+- Export photos at **at most 2× their largest display width** (usually 1600px
+  for full-width, 800px for cards and thumbnails), as **WebP, quality ~75**.
+- A sync that copies images from another system (MinistryPlatform, a podcast
+  host) resizes them before upload; see the North Church worker's
+  `image-resizer.js`.
 
 ## Versioning and releases
 
