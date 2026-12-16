@@ -152,13 +152,15 @@ vci.define('accordion', function (vci) {
       b.style.gridTemplateRows = '1fr';
       if (!x.carried) setOpen(it, x.opening);
     });
-    var kids = [];
+    var kids = [], held = list.slice();
     function restore() {
+      // Every item held open above is restored, including ones dropped below
+      // because they had nothing left to move; a missed one stays forced open.
       // Rows settle while transitions are still off, so the class's own
       // grid-rows transition can't replay the change.
-      list.forEach(function (x) { x.body.style.gridTemplateRows = x.keep.g; });
+      held.forEach(function (x) { x.body.style.gridTemplateRows = x.keep.g; });
       void d.body.offsetHeight;
-      list.forEach(function (x) {
+      held.forEach(function (x) {
         x.body.style.transition = x.keep.t;
         x.item.style.overflow = x.keep.o; x.item.style.transformOrigin = x.keep.to;
       });
