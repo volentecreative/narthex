@@ -125,10 +125,15 @@ vci.define('accordion', function (vci) {
   // A transform on an element turns it into the containing block of any fixed
   // child (a back-to-top button in the footer would ride along off screen), so
   // an element holding a fixed or sticky descendant is moved by its children.
+  // A sticky element that isn't stuck is moved itself.
   function take(s, edge, out) {
     if (out.indexOf(s) !== -1) return;
     var cs = getComputedStyle(s);
-    if (cs.display === 'none' || pinned(cs)) return;
+    if (cs.display === 'none' || cs.position === 'fixed') return;
+    // A sticky element that is stuck stays put; one still in the flow moves
+    // with the page like anything else.
+    if (cs.position === 'sticky' && cs.top !== 'auto' &&
+        Math.abs(s.getBoundingClientRect().top - parseFloat(cs.top)) < 1) return;
     if (cs.display !== 'contents' && s.getBoundingClientRect().top < edge - 1) return;
     var holds = cs.display === 'contents' || Array.prototype.some.call(s.querySelectorAll('*'), function (k) { return pinned(getComputedStyle(k)); });
     if (!holds) { out.push(s); return; }
