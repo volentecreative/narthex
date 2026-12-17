@@ -264,6 +264,27 @@ console.log('accordion');
   await ctx.close();
 }
 
+{
+  // flip: a second tap landing as a close ends must not leave that item
+  // held open with nothing animating it.
+  const { page, ctx, errors } = await open();
+  await page.evaluate(() => {
+    const g = document.getElementById('faq');
+    g.setAttribute('vci-accordion-motion', 'flip');
+    g.setAttribute('vci-accordion-single', 'false');
+  });
+  const [a, b] = await page.$$('#faq .acc-trigger');
+  await page.waitForTimeout(400);
+  await a.click(); // first item closes
+  await page.evaluate(() => document.getAnimations().forEach((x) => { x.currentTime = 299.9; }));
+  await b.click(); // second opens while the first has <1px left
+  await page.waitForTimeout(32);
+  const h = await page.evaluate(() => document.querySelector('#faq [vci-accordion="item"] [vci-accordion="body"]').getBoundingClientRect().height);
+  ok(h <= 1, `flip: item closed at the end of its run is not held open by the next tap (body ${Math.round(h)}px)`);
+  ok(!errors.length, 'no errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
+  await ctx.close();
+}
+
 console.log('nav');
 {
   const { page, ctx } = await open();

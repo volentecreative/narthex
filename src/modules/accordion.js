@@ -179,20 +179,38 @@ vci.define('accordion', function (vci) {
       });
       kids.forEach(function (k) { k.el.style.transformOrigin = k.to; });
     }
+    // Heights first, while every body is held open.
+    list.forEach(function (x) {
+      var full = x.item.getBoundingClientRect().height, shut = full - x.body.getBoundingClientRect().height;
+      x.from = x.cur != null ? x.cur : (x.opening ? shut : full);
+      x.to = x.opening ? full : shut;
+      x.still = !full || Math.abs(x.to - x.from) < 1;
+    });
+    // An item with nothing left to move (a tap landing as its close ends)
+    // goes straight to its own state. Held open with no animation, it would
+    // show its whole answer until this run ended and then snap shut.
+    var still = list.filter(function (x) { return x.still; });
+    if (still.length) {
+      still.forEach(function (x) { x.body.style.gridTemplateRows = x.keep.g; });
+      void d.body.offsetHeight;
+      still.forEach(function (x) {
+        x.body.style.transition = x.keep.t;
+        x.item.style.overflow = x.keep.o; x.item.style.transformOrigin = x.keep.to;
+      });
+      list = list.filter(function (x) { return !x.still; });
+      held = list.slice();
+    }
+    if (!list.length) return;
     // Measure everything before the first animation starts: a running scale
     // on an item would skew every box inside it.
     list.forEach(function (x) {
       x.r = x.item.getBoundingClientRect(); x.full = x.r.height;
-      var bb = x.body.getBoundingClientRect(), shut = x.full - bb.height;
-      x.from = x.cur != null ? x.cur : (x.opening ? shut : x.full);
-      x.to = x.opening ? x.full : shut;
+      var bb = x.body.getBoundingClientRect();
       x.parts = Array.prototype.map.call(x.item.children, function (el) {
         var cr = el.getBoundingClientRect();
         return { el: el, c: cr.top - x.r.top, trailing: !el.contains(x.body) && cr.top >= bb.bottom - 0.5 };
       });
     });
-    list = list.filter(function (x) { return x.full && Math.abs(x.to - x.from) >= 1; });
-    if (!list.length) { restore(); return; }
     var rest = [];
     list.forEach(function (x) { below(x.item, x.r.bottom, rest); });
     list.forEach(function (x) { if (rest.indexOf(x.item) === -1) rest.push(x.item); });
