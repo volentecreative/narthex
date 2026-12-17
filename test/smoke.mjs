@@ -452,6 +452,29 @@ console.log('prefetch');
   ok(!errors.length, 'no errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await ctx.close();
 }
+{
+  const ctx = await browser.newContext({ viewport: { width: 400, height: 800 } });
+  const page = await ctx.newPage();
+  await page.goto('file://' + join(root, 'test/fixtures/prefetch.html'));
+  const listed = () => page.evaluate(() => [...document.querySelectorAll('script[type="speculationrules"]')]
+    .map((s) => JSON.parse(s.textContent).prefetch[0]).filter((r) => r.source === 'list').map((r) => r.urls[0].split('/').pop()));
+  await page.waitForTimeout(700);
+  ok(JSON.stringify(await listed()) === '["sundays.html"]', 'main-page link in view at load is prefetched');
+  await page.evaluate(() => document.getElementById('main').scrollIntoView());
+  await page.waitForTimeout(150);
+  ok((await listed()).length === 1, 'nothing more while still scrolling');
+  await page.waitForTimeout(600);
+  const after = await listed();
+  ok(after.includes('give.html') && !after.includes('blog.html'), 'main page prefetched after scroll stops, other pages not');
+  await page.evaluate(() => document.getElementById('eager').scrollIntoView());
+  await page.waitForTimeout(700);
+  const last = await listed();
+  ok(last.includes('sermon.html'), 'vci-prefetch="eager" section prefetched in view');
+  await page.evaluate(() => document.getElementById('off').scrollIntoView());
+  await page.waitForTimeout(700);
+  ok(!(await listed()).includes('about.html') && (await listed()).length === 3, 'off links, footer, and the 3-page limit respected');
+  await ctx.close();
+}
 
 console.log('bundle isolation');
 {

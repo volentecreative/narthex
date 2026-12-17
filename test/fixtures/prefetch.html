@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><title>prefetch</title>
+<header><nav><a href="./sundays.html">Sundays</a><a href="./give.html">Give</a><a href="./about.html">About</a></nav></header>
+<main>
+  <p style="height:1200px"><a href="./sundays.html" id="early">Sundays (in view at load)</a></p>
+  <p><a href="./give.html" id="main">Give (main page, below the fold)</a>
+     <a href="./blog.html" id="plain">Blog (not a main page)</a>
+     <a href="./about.html?x=1">About with a query</a></p>
+  <section vci-prefetch="eager"><a href="./sermon.html" id="eager">Latest sermon</a></section>
+  <p vci-prefetch="false"><a href="./about.html" id="off">About (off)</a></p>
+  <div style="height:1600px"></div>
+</main>
+<footer><a href="./about.html">About</a></footer>
+<script src="../../dist/prefetch.js"></script>
