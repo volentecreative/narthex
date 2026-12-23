@@ -19,6 +19,7 @@ reference for its roles, settings, events and API.
 | `demo/index.html` | Every role exercised, with just enough CSS to see it. |
 | `test/smoke.mjs` | Headless Chromium test of every module against the demo. `test/check.mjs` syntax-checks dist. |
 | `docs/migration-*.md` | Per-site maps from old hooks to `vci-*`. |
+| `docs/agent-rules/` | Generic Webflow agent instructions (site conventions rule + pre-publish check skill) to install on each site. |
 
 ## Rules
 
