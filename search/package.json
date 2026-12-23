@@ -1,0 +1,8 @@
+{
+  "name": "narthex-search-index",
+  "private": true,
+  "type": "module",
+  "description": "Builds the static index that the narthex search module reads.",
+  "engines": { "node": ">=20" },
+  "dependencies": { "linkedom": "0.18.15", "sharp": "0.34.5" }
+}

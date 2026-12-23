@@ -22,11 +22,12 @@ const banner = (what) =>
 mkdirSync(join(root, 'dist'), { recursive: true });
 const built = [];
 for (const m of modules) {
-  const src = readFileSync(join(root, `src/modules/${m}.js`), 'utf8');
+  const src = (m === 'search' ? readFileSync(join(root, 'src/search/engine.js'), 'utf8') + '\n' : '') + readFileSync(join(root, `src/modules/${m}.js`), 'utf8');
   writeFileSync(join(root, `dist/${m}.js`), banner(m) + core + '\n' + src);
   built.push(`dist/${m}.js`);
 }
-const all = modules.map((m) => readFileSync(join(root, `src/modules/${m}.js`), 'utf8')).join('\n');
+// Search is three times the size of any other module and few sites use it: its own file only.
+const all = modules.filter((m) => m !== 'search').map((m) => readFileSync(join(root, `src/modules/${m}.js`), 'utf8')).join('\n');
 writeFileSync(join(root, 'dist/narthex.js'), banner('all modules') + core + '\n' + all);
 built.push('dist/narthex.js');
 // The head bundle: what every site loads in <head>, before the page renders.

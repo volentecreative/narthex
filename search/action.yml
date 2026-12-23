@@ -1,0 +1,16 @@
+name: narthex search index
+description: Builds a site's search index and commits it to a branch of its repo. The job needs `contents: write` and a checkout.
+inputs:
+  config:
+    description: The site's search config
+    default: search.config.json
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+    - run: npm ci --prefix "$GITHUB_ACTION_PATH" && "$GITHUB_ACTION_PATH/publish.sh" "$CONFIG"
+      shell: bash
+      env:
+        CONFIG: ${{ inputs.config }}

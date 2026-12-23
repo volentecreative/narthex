@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Search fixture</title><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  [hidden] { display: none !important; }
+  dialog { width: 40rem; max-width: 95vw; padding: 1rem; font: 15px/1.4 system-ui; }
+  .scroll { position: relative; height: 24rem; overflow-y: auto; isolation: isolate; }
+  .glide { position: absolute; left: 0; top: 0; z-index: -1; background: #eee; opacity: 0; } .glide.is-active { opacity: 1; }
+  .result { display: flex; gap: .75rem; padding: .5rem; color: inherit; } .result img { width: 6rem; }
+</style></head>
+<body style="height: 3000px">
+<button id="trigger" type="button" vci-search="open" commandfor="s" command="show-modal">Search</button>
+<input id="other" aria-label="Another field">
+<dialog id="s" vci-search="modal" vci-search-index="/index" closedby="any" aria-label="Search">
+  <form><input vci-search="input" type="search" aria-label="Search"></form><button type="button" vci-search="clear" hidden>Clear</button>
+  <button type="button" vci-search="filter" vci-search-value="all">All</button><button type="button" vci-search="filter" vci-search-value="sermon">Sermons</button>
+  <button type="button" vci-search="filter" vci-search-value="article">Articles</button><button type="button" vci-search="filter" vci-search-value="person">People</button>
+  <div vci-search="status" aria-live="polite"></div>
+  <div class="scroll"><div class="glide" vci-search="highlight"></div><div vci-search="results"></div>
+    <div vci-search="empty" hidden>No results for “<span vci-search-slot="query"></span>”</div><div vci-search="error" hidden>Unavailable</div></div>
+  <div vci-search="templates" hidden>
+    <div vci-search-template="group"><h3 vci-search-slot="label">Label</h3><div vci-search-slot="items"></div><button type="button" vci-search-slot="see-all">See all</button></div>
+    <a class="result" vci-search-template="result" href="#"><img vci-search-slot="image" alt=""><div><div vci-search-slot="title">Title</div><div vci-search-slot="meta">Meta</div><div vci-search-slot="snippet">Snippet</div></div></a>
+  </div>
+</dialog>
+<script>window.events = []; window.gtag = function (a, n, p) { events.push([n, p]); };</script>
+<script src="/dist/search.js"></script>
+</body></html>

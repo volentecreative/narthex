@@ -1,6 +1,6 @@
 {
   "name": "narthex",
-  "version": "0.12.1",
+  "version": "0.13.0",
   "description": "Attribute-driven JavaScript utilities for Webflow sites, served from jsDelivr.",
   "homepage": "https://github.com/volentecreative/narthex",
   "repository": {
@@ -13,6 +13,7 @@
   "files": [
     "dist",
     "src",
+    "search",
     "README.md",
     "docs"
   ],
@@ -20,6 +21,7 @@
     "build": "node scripts/build.js",
     "check": "node test/check.mjs",
     "test": "npm run build && npm run check && node test/smoke.mjs && npm run test:migration",
+    "test:search": "node test/search.mjs",
     "serve": "npx http-server . -p 8787 -c-1",
     "test:migration": "node test/migration.mjs && node test/migration-christtheking.mjs"
   },
