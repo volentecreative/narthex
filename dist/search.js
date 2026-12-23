@@ -1,4 +1,4 @@
-/*! narthex v0.13.3 — search — https://github.com/volentecreative/narthex
+/*! narthex v0.13.4 — search — https://github.com/volentecreative/narthex
  * Attribute-driven utilities for Webflow. MIT. */
 /* narthex core — shared plumbing every module uses.
  *
@@ -19,7 +19,7 @@
   var vci = w.vci = w.vci || {};
   if (vci.__core) return;
   vci.__core = true;
-  vci.version = '0.13.3';
+  vci.version = '0.13.4';
 
   // Set window.vci = { prefix: 'acme' } BEFORE the script loads to rebrand
   // every attribute. Everything below reads P rather than the literal.
@@ -1006,17 +1006,19 @@ window.vci.define('search', function (vci) {
     });
   }
   // jsDelivr, or GitHub itself if jsDelivr fails or has not answered in 4 seconds.
-  function either(ref, path, opts) {
+  // live: GitHub first. It has a push within 5 minutes; jsDelivr can take 12 hours.
+  function either(ref, path, opts, live) {
     return new Promise(function (resolve, reject) {
       var failed = 0, backup = 0;
+      var urls = ['https://cdn.jsdelivr.net/gh/' + repo + '@' + ref + '/' + path, 'https://raw.githubusercontent.com/' + repo + '/' + ref + '/' + path];
+      if (live) urls.reverse();
       function second() {
         if (backup++) return;
-        json('https://raw.githubusercontent.com/' + repo + '/' + ref + '/' + path, opts).then(resolve, fail);
+        json(urls[1], opts).then(resolve, fail);
       }
       function fail(e) { if (++failed === 2) reject(e); else second(); }
       var timer = setTimeout(second, 4000);
-      json('https://cdn.jsdelivr.net/gh/' + repo + '@' + ref + '/' + path, opts)
-        .then(resolve, fail).then(function () { clearTimeout(timer); });
+      json(urls[0], opts).then(resolve, fail).then(function () { clearTimeout(timer); });
     });
   }
   var index = null, config = {}, loading = null, thumbs = '', repo = '';
@@ -1026,8 +1028,8 @@ window.vci.define('search', function (vci) {
     var git = /^([\w.-]+\/[\w.-]+)@([\w.\/-]+)$/.exec(from), base = from.replace(/\/?$/, '/');
     if (git) repo = git[1]; else thumbs = base + 'thumbs/';
     var get = !git ? Promise.resolve(function (path) { return json(base + path); })
-      // The branch URL is cached for days; "no-cache" makes the browser ask again.
-      : either(git[2], 'manifest.json', { cache: 'no-cache' }).then(function (m) {
+      // "no-cache" makes the browser ask again instead of using its own copy.
+      : either(git[2], 'manifest.json', { cache: 'no-cache' }, true).then(function (m) {
         if (!/^[0-9a-f]{40}$/.test(m.commit)) throw new Error('bad manifest');
         thumbs = 'https://cdn.jsdelivr.net/gh/' + repo + '@' + m.commit + '/thumbs/';
         return function (path) { return either(m.commit, path); };

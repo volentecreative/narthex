@@ -23,7 +23,7 @@ the `search` module searches it in the browser.
        timeout-minutes: 30
        steps:
          - uses: actions/checkout@v4
-         - uses: volentecreative/narthex/search@v0.13.3
+         - uses: volentecreative/narthex/search@v0.13.4
    ```
 
    Or once by hand, from the site's repo: `<narthex>/search/publish.sh search.config.json`.
