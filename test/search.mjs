@@ -44,6 +44,19 @@ const titled = (t) => items.filter((i) => i.title === t);
 console.log('builder');
 await test('reads every page of a list, and other pages by following links', () => assert.deepEqual(items.map((i) => i.url).sort(), ['/', '/about/leadership', '/about/leadership#staff', '/articles/loved', '/media/creeds', '/media/hail', '/media/rest', '/media/unto-us', '/media/work', '/visit/sundays']));
 await test('maps kinds to types and dates to ISO', () => { assert.equal(titled('The Creeds')[0].type, 'class'); assert.equal(titled('Hail to the King')[0].date, '2026-12-06'); });
+await test('the same site tagged with attributes needs no selectors', async () => {
+  const names = { t: 'title', k: 'kind', s: 'speaker', p: 'passage', d: 'date' };
+  const tag = (html) => html.replace(/ k="(\w)"/g, (_, k) => ` vci-search-field="${names[k]}"`)
+    .replaceAll('class="talk"', 'vci-search-item="sermon"').replaceAll('class="post"', 'vci-search-item="article"').replaceAll('class="copy"', 'vci-search-field="text"')
+    .replaceAll('class="leader"', 'vci-search-item="Person"').replaceAll('class="cta"', 'vci-search-skip').replaceAll('<img ', '<img vci-search-field="image" ')
+    .replace(/<h3>/g, '<h3 vci-search-field="title">').replace(/<p>(Pastor|Elder)/g, '<p vci-search-field="role">$1');
+  const tagged = Object.fromEntries(Object.entries(site).map(([path, html]) => [path, tag(html)]));
+  tagged['/'] = tagged['/'].replace('</main>', tag(list[0]) + '</main>'); // "latest sermon" on the home page: no second record
+  const bare = { ...config, lists: [{ path: '/media', prefix: '/media/', type: 'sermon', types: { Class: 'class' } }, { path: '/articles', prefix: '/articles/', type: 'article' }], inside: undefined, skip: undefined };
+  const twin = assemble({ ...(await crawl(bare, async (url) => tagged[url.replace('http://test', '')] ?? null)), config: bare });
+  const flat = (text) => JSON.parse(text).items.map((i) => Object.fromEntries(Object.entries(i).sort()));
+  assert.deepEqual(flat(twin['records.json']), flat(files['records.json']));
+});
 await test('one record for a person listed twice', () => assert.deepEqual(titled('Jared Lawson').map((p) => p.role), ['Pastor, Elder']));
 await test('questions belong to their page; skipped blocks do not', () => { const body = JSON.stringify(titled('Sundays')[0].body); assert.match(body, /What should I wear/); assert.doesNotMatch(body, /baptism/); });
 await test('passes its own check, and refuses a big drop', async () => {
@@ -98,6 +111,7 @@ await test('a section match links to its section; nested pages name their folder
 await test('groups, see all, and filters', async () => {
   await p.search('lawson');
   assert.match(await p.textContent(RESULTS), /People \(1\)/);
+  assert.equal(await p.locator(`${RESULTS} [vci-search-slot="see-all"]:visible`).count(), 0); // two of two
   await p.click('[vci-search-value="person"]');
   await p.waitForFunction((s) => document.querySelectorAll(s).length === 1, TITLES);
   assert.equal(await p.getAttribute('[vci-search-value="person"]', 'aria-pressed'), 'true');

@@ -22,13 +22,15 @@
  *   vci-search="empty"      no results; the query goes in its slot "query"
  *   vci-search="error"      the index could not be reached
  *   vci-search="templates"  hidden wrapper, cloned from:
- *     vci-search-template="group"    slots: label, items, see-all
+ *     vci-search-template="group"    slots: label, items, see-all (with an
+ *                                    optional slot "text" inside for its words)
  *     vci-search-template="result"   an <a>; slots: image, title, meta, snippet
  *   A slot is vci-search-slot="<name>"; an empty one gets the hidden attribute.
  *
  * SETTINGS  (on the host, an ancestor, vci.settings.search, or a script tag)
  *   vci-search-index        "owner/repo@branch", or the URL of a folder. Required
  *   vci-search-mark         class on matched text (default "search_mark")
+ *   vci-search-class        the selected state's class (default "is-active")
  *
  * CLASSES  is-active on the selected result, current filter, and highlight;
  *   is-instant on the highlight when it should not glide; is-<type> (is-person)
@@ -219,8 +221,10 @@ window.vci.define('search', function (vci) {
     return part('results');
   }
   function typeOf(id) { return (config.types || []).filter(function (t) { return t.id === id; })[0]; }
+  function activeClass() { return vci.config('search', 'class', 'is-active', host()); }
   function labelOf(id) { var t = typeOf(id); return t ? t.label : id; }
-  function toggle(el, on) { if (el) el.hidden = !on; }
+  // Webflow's own display rules (.w-button, .w-inline-block) beat [hidden], so say it twice.
+  function toggle(el, on) { if (el) { el.hidden = !on; el.style.display = on ? '' : 'none'; } }
   function clone(name) {
     var t = host().querySelector(ROLE('templates') + ' [' + A('template') + '="' + name + '"]');
     return t && t.cloneNode(true);
@@ -289,7 +293,7 @@ window.vci.define('search', function (vci) {
     list.replaceChildren.apply(list, g.rows.map(function (r) { return card(r, parsed); }));
     toggle(more, g.more);
     if (more && g.more) {
-      (more.querySelector('p') || more).textContent = g.more; // the button component keeps its label in a <p>
+      (slot(more, 'text') || more).textContent = g.more;
       more.setAttribute(A('more'), g.type);
       if (more.tagName !== 'BUTTON') more.setAttribute('role', 'button');
       if (more.tagName === 'A') more.setAttribute('href', '#');
@@ -305,12 +309,12 @@ window.vci.define('search', function (vci) {
   // The one result that is selected, by keyboard or by pointer.
   function activate(a) {
     var glide = part('highlight'), from = active;
-    if (active) active.classList.remove('is-active');
+    if (active) active.classList.remove(activeClass());
     active = a;
     var on = !!a && items.has(a);
-    if (on) a.classList.add('is-active');
+    if (on) a.classList.add(activeClass());
     if (!glide) return;
-    glide.classList.toggle('is-active', on);
+    glide.classList.toggle(activeClass(), on);
     if (!on) return;
     var r = a.getBoundingClientRect(), box = glide.offsetParent || glide.parentElement, b = box.getBoundingClientRect();
     glide.classList.toggle('is-instant', !from || matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -427,7 +431,7 @@ window.vci.define('search', function (vci) {
     vci.all('search', 'filter', host()).forEach(function (b) {
       var on = (b.getAttribute(A('value')) || 'all') === (filter || 'all');
       b.setAttribute('aria-pressed', String(on));
-      b.classList.toggle('is-active', on);
+      b.classList.toggle(activeClass(), on);
     });
   }
 

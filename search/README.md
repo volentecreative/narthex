@@ -23,13 +23,26 @@ the `search` module searches it in the browser.
        timeout-minutes: 30
        steps:
          - uses: actions/checkout@v4
-         - uses: volentecreative/narthex/search@v0.13.1
+         - uses: volentecreative/narthex/search@v0.13.2
    ```
 
    Or once by hand, from the site's repo: `<narthex>/search/publish.sh search.config.json`.
 3. **Markup.** The roles are listed at the top of [`src/modules/search.js`](../src/modules/search.js).
    On the modal: `vci-search="modal"` and `vci-search-index="owner/repo@search-index"`.
 4. **Script.** `dist/search.min.js`, deferred, site-wide.
+
+## Tag the content
+
+Attributes in Webflow, so a class can be renamed without breaking search:
+
+| Attribute | Where |
+| --- | --- |
+| `vci-search-item="<type id>"` | A card that is a result of its own: a sermon in the list, a person on a team page. The value can be bound to a CMS field. |
+| `vci-search-field="<name>"` | Inside it: `title`, `speaker`, `series`, `role`, `passage`, `date`, `image` (the image or a wrapper), or `text` (a long text to search). |
+| `vci-search-skip` | Anything to leave out of a page's text, such as a repeated call to action. |
+
+A tagged list then needs only `path`, `prefix`, and `type` in the config, and tagged
+people need nothing. Selectors in the config are for sites that cannot be tagged.
 
 ## Config
 
@@ -38,10 +51,10 @@ the `search` module searches it in the browser.
 | `site` | Address to read. |
 | `types` | `[{ id, label }]`, every kind of result. The ids are the filter buttons' values. |
 | `latest` | `{ type, label }` shown before anything is typed. |
-| `lists` | CMS lists whose cards hold everything worth searching, so item pages are never fetched: `path`, `prefix` of the item links, `item` selector, `type`, `fields`, and optionally `types` (the `kind` field's text → type), `text` (selector of a long text on the card), `fresh` (re-read when search opens, so new items show at once). |
-| `inside` | Records found on other pages, such as people: `type`, `item`, `fields`. Same title twice on a page is one record with both roles. |
+| `lists` | CMS lists whose cards hold everything worth searching, so item pages are never fetched: `path`, `prefix` of the item links, `type`, and optionally `item` (selector), `fields`, `types` (the item's value or `kind` field → type), `text` (selector), `fresh` (re-read when search opens, so new items show at once). |
+| `inside` | Untagged records on other pages, such as people: `type`, `item`, `fields`. Same title twice on a page is one record with both roles. |
 | `faq` | `{ item, question, answer }` selectors. Default: the accordion module's roles. Questions are searchable as part of their page. |
-| `skip` | Selectors to leave out of a page's text, such as a repeated call to action. |
+| `skip` | Untagged selectors to leave out of a page's text, such as a repeated call to action. |
 | `private` | Paths to leave out. `noindex` pages always are. |
 | `floor` | `{ type: least }`. Fewer than this stops the publish. |
 

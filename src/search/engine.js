@@ -146,7 +146,14 @@
 
   /* ---------- reading a page ---------- */
   var SKIP = 'script,style,noscript,template,svg,nav,footer,form,button,dialog,h1,.w-condition-invisible,.w-dyn-empty,[hidden],[aria-hidden="true"],' +
-    '[vci-button],[vci-modal="dialog"],[vci-modal="drawer"]';
+    '[vci-button],[vci-modal="dialog"],[vci-modal="drawer"],[vci-search-skip]';
+  // Cards tagged in the markup, so config needs no selectors:
+  // vci-search-item="<type id>", with vci-search-field="title" and so on inside.
+  var ITEM = '[vci-search-item]', FIELDS = {};
+  ['title', 'speaker', 'series', 'role', 'passage', 'date', 'image', 'kind', 'text'].forEach(function (k) {
+    var sel = '[vci-search-field="' + k + '"]';
+    FIELDS[k] = k === 'image' ? 'img' + sel + ',' + sel + ' img@src' : sel + (k === 'speaker' || k === 'role' ? '[]' : '');
+  });
   var FAQ = { item: '[vci-accordion="item"]', question: '[vci-accordion="trigger"]', answer: '[vci-accordion="body"]' };
   var INLINE = /^(a|abbr|b|cite|code|em|i|mark|q|s|small|span|strong|sub|sup|u)$/i;
 
@@ -170,7 +177,7 @@
   // a match deep in a long page can link to its section.
   function sections(main, config) {
     var out = [['', '', '']], used = {}, faq = config.faq || FAQ;
-    var skip = [SKIP, faq.item].concat(config.skip || [], (config.inside || []).map(function (r) { return r.item; })).join(',');
+    var skip = [SKIP, ITEM, faq.item].concat(config.skip || [], (config.inside || []).map(function (r) { return r.item || ITEM; })).join(',');
     var cards = (config.lists || []).map(function (l) { return 'a[href^="' + l.prefix + '"]'; }).join(',');
     (function walk(node) {
       for (var c = node.firstChild; c; c = c.nextSibling) {
@@ -214,9 +221,11 @@
     return (sel ? all(el, sel) : [el]).slice(0, many ? 99 : 1).map(function (n) { return at ? attr(n, at[2]) : textOf(n); }).filter(Boolean).join(', ');
   }
   function record(el, rule, url) {
-    var item = { type: rule.type, title: '', url: url }, f = rule.fields;
-    for (var k in f) item[k] = k === 'date' ? isoDate(read(el, f[k])) : read(el, f[k]);
-    if (rule.types) { item.type = rule.types[item.kind] || rule.type; delete item.kind; }
+    var item = { type: rule.type, title: '', url: url }, own = rule.fields || {};
+    for (var k in FIELDS) if (k !== 'text') { var v = read(el, own[k] || FIELDS[k]); item[k] = k === 'date' ? isoDate(v) : v; }
+    var tag = attr(el, 'vci-search-item'), types = rule.types || {};
+    item.type = types[item.kind] || types[tag] || tag.toLowerCase() || rule.type;
+    delete item.kind;
     return item;
   }
   function trim(item) {
@@ -238,10 +247,10 @@
   // A list page → [{ item, paras }], one for each card.
   function extractList(doc, rule, config) {
     var out = [];
-    all(doc, rule.item).forEach(function (card) {
-      var a = card.querySelector('a[href^="' + rule.prefix + '"]');
+    all(doc, rule.item || ITEM).forEach(function (card) {
+      var link = 'a[href^="' + rule.prefix + '"]', a = card.matches(link) ? card : card.querySelector(link);
       if (!a) return;
-      var item = record(card, rule, pathOf(attr(a, 'href'))), text = rule.text && card.querySelector(rule.text), paras = text ? paragraphs(text) : [];
+      var item = record(card, rule, pathOf(attr(a, 'href'))), text = card.querySelector(rule.text || FIELDS.text), paras = text ? paragraphs(text) : [];
       if (paras.length) item.body = [['', '', paras[0][1].slice(0, 240)]]; // the lead; the rest is searched like a transcript
       if (item.title && !isPrivate(config, item.url)) out.push({ item: trim(item), paras: paras.length ? paras : null });
     });
@@ -249,7 +258,7 @@
   }
 
   // Any other page → its records: the page, then the people (or whatever
-  // config.inside names) on it.
+  // config.inside names, or the markup tags) on it.
   function extract(doc, path, config) {
     if (/noindex|none/i.test(attr(doc.querySelector('meta[name="robots" i]'), 'content'))) return [];
     var main = doc.querySelector('main') || doc.body, faq = config.faq || FAQ, seen = {};
@@ -258,10 +267,14 @@
       var question = textOf(f.querySelector(faq.question));
       if (question) page.body.push([question, '', plain(f.querySelector(faq.answer), config)]);
     });
-    (config.inside || []).forEach(function (rule) {
-      all(main, rule.item).forEach(function (el) {
+    // A tagged card that a list already covers, such as "latest sermons" on the
+    // home page, is not a second record.
+    var listed = (config.lists || []).map(function (l) { return 'a[href^="' + l.prefix + '"]'; }).join(',');
+    (config.inside || []).concat({}).forEach(function (rule) {
+      all(main, rule.item || ITEM).forEach(function (el) {
+        if (!rule.item && listed && (el.matches(listed) || el.querySelector(listed))) return;
         var host = el.closest('[id]:not([id^="w-node"])'), item = record(el, rule, path + (host && main.contains(host) ? '#' + host.id : ''));
-        if (!item.title) return;
+        if (!item.title || !item.type) return;
         if (seen[item.title]) { // listed twice, as staff and as an elder: one record, both roles
           var one = seen[item.title];
           (item.role || '').split(', ').forEach(function (r) { if (r && (one.role || '').split(', ').indexOf(r) < 0) one.role = one.role ? one.role + ', ' + r : r; });
