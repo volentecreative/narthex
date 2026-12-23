@@ -1,4 +1,4 @@
-/*! narthex v0.13.4 — search — https://github.com/volentecreative/narthex
+/*! narthex v0.13.5 — search — https://github.com/volentecreative/narthex
  * Attribute-driven utilities for Webflow. MIT. */
 /* narthex core — shared plumbing every module uses.
  *
@@ -19,7 +19,7 @@
   var vci = w.vci = w.vci || {};
   if (vci.__core) return;
   vci.__core = true;
-  vci.version = '0.13.4';
+  vci.version = '0.13.5';
 
   // Set window.vci = { prefix: 'acme' } BEFORE the script loads to rebrand
   // every attribute. Everything below reads P rather than the literal.
@@ -931,8 +931,9 @@
  * quoted phrases, and snippets, from a static index. No search service.
  *
  * The index is JSON on a GitHub branch, served by jsDelivr, built by search/
- * (see search/README.md). Nothing is fetched until search is opened or its
- * button is hovered or focused.
+ * (see search/README.md). Once the page has loaded and the browser is idle,
+ * the index and the newest items are fetched, so search opens on the right
+ * list. Visitors saving data wait until its button is hovered or focused.
  *
  * ROLES
  *   vci-search="modal"      the host: a native <dialog> (Webflow's Modal), or
@@ -974,7 +975,7 @@ window.vci.define('search', function (vci) {
   'use strict';
   var w = window, d = document, engine = w.vciSearchEngine;
   var Index = engine.Index, parts = engine.parts;
-  var PER_GROUP = 3, PAGE = 12, WAIT = 150, SETTLE = 1200, HEAL_MAX = 12, LOCK = 'search';
+  var PER_GROUP = 3, PAGE = 12, WAIT = 150, HOLD = 1500, SETTLE = 1200, HEAL_MAX = 12, LOCK = 'search';
   var HOST = vci.sel('search', 'modal'), ROLE = function (r) { return vci.sel('search', r); };
   var A = function (n) { return vci.attrName('search-' + n); };
   var RESULT = ROLE('results') + ' [' + A('template') + '="result"]';
@@ -1052,13 +1053,15 @@ window.vci.define('search', function (vci) {
   // The index is rebuilt on a schedule that can run late, so check it against
   // the site: the list pages config marks fresh have every new or edited card,
   // and the sitemap, when there is one, dates the other pages.
-  var healed = null;
-  function heal() {
-    if (healed) return healed;
-    var changed = false, parse = function (html) { return new DOMParser().parseFromString(html, 'text/html'); };
-    var get = function (path) {
-      return fetch(path, { cache: 'no-cache', priority: 'low' }).then(function (r) { return r.ok && !r.redirected ? r.text() : ''; });
-    };
+  var freshened = null, healed = null, changed = false;
+  function parse(html) { return new DOMParser().parseFromString(html, 'text/html'); }
+  function get(path) {
+    return fetch(path, { cache: 'no-cache', priority: 'low' }).then(function (r) { return r.ok && !r.redirected ? r.text() : ''; });
+  }
+  function trust(p) { return p && p.catch(function () { /* trust the index */ }); }
+  // The list pages: what "latest" shows.
+  function fresh() {
+    if (freshened) return freshened;
     var same = function (a, b) {
       return ['title', 'type', 'speaker', 'series', 'passage', 'date', 'image'].every(function (k) { return (a[k] || '') === (b[k] || ''); });
     };
@@ -1075,6 +1078,12 @@ window.vci.define('search', function (vci) {
         });
       });
     });
+    freshened = Promise.all(lists.map(trust));
+    return freshened;
+  }
+  // The lists, then every other page.
+  function heal() {
+    if (healed) return healed;
     var pages = !Object.keys(index.pages).length ? null : get('/sitemap.xml').then(function (xml) {
       var site = engine.readSitemap(xml, config), known = Object.keys(index.pages), now = Object.keys(site);
       if (now.length < known.length / 2) return null; // missing or broken: trust the index
@@ -1094,8 +1103,15 @@ window.vci.define('search', function (vci) {
       };
       return Promise.all([next(), next()]);
     });
-    healed = Promise.all(lists.concat(pages).map(function (p) { return p && p.catch(function () { /* trust the index */ }); })).then(function () { return changed; });
+    healed = Promise.all([fresh(), trust(pages)]).then(function () { return changed; });
     return healed;
+  }
+  // Everything the first view needs, before search is opened. Its cards are
+  // made now too, so their pictures are ready.
+  function preload() {
+    load().then(fresh).then(function () {
+      if (host()) index.latest((config.latest || {}).type).slice(0, PER_GROUP).forEach(function (it) { card({ item: it }); });
+    }).catch(function () { /* opening tries again */ });
   }
 
   /* ---------- analytics ---------- */
@@ -1284,6 +1300,9 @@ window.vci.define('search', function (vci) {
       if (!current()) return;
       toggle(part('error'), false);
       if (!q) {
+        // Wait for the newest items instead of swapping them in under the reader.
+        await Promise.race([fresh(), new Promise(function (r) { setTimeout(r, HOLD); })]);
+        if (!current()) return;
         var type = filter || (config.latest || {}).type, all = index.latest(type), rows = all.slice(0, filter ? shown : PER_GROUP);
         showing = null;
         draw(rows.length ? [{
@@ -1389,7 +1408,7 @@ window.vci.define('search', function (vci) {
     setTimeout(focusInput, 60);
     load().then(function () {
       setTimeout(function () {
-        heal().then(function (changed) { if (changed && isOpen() && !part('results').contains(d.activeElement)) run(); });
+        heal().then(function (changed) { if (changed && isOpen() && part('input').value.trim() && !part('results').contains(d.activeElement)) run(); });
       }, 300);
     }, function () { /* run() reports it */ });
   }
@@ -1421,7 +1440,7 @@ window.vci.define('search', function (vci) {
   });
 
   function warm(e) {
-    if (e.target.closest && e.target.closest(ROLE('open'))) load().catch(function () { /* opening tries again */ });
+    if (e.target.closest && e.target.closest(ROLE('open'))) preload();
   }
   d.addEventListener('pointerover', warm, { passive: true });
   d.addEventListener('focusin', function (e) {
@@ -1515,6 +1534,9 @@ window.vci.define('search', function (vci) {
     if (!h) return;
     if (native(h)) watch(h);
     if (isOpen()) opened(); // before this script ran
+    if ((navigator.connection || {}).saveData) return;
+    var idle = function () { (w.requestIdleCallback || setTimeout)(preload); };
+    if (d.readyState === 'complete') idle(); else w.addEventListener('load', idle);
   });
 
   return {

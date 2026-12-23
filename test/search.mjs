@@ -64,14 +64,14 @@ await test('passes its own check, and refuses a big drop', async () => {
   assert.match((await check({ files, config, previous: { items: [...items, ...Array(9).fill({ type: 'sermon' })] } })).problems[0], /sermon fell from 13 to 4/);
 });
 
-let broken = false;
+let broken = false, slow = 0;
 const server = createServer((req, res) => {
   const path = decodeURI(req.url);
   const send = (body, type) => { res.writeHead(200, { 'content-type': type }); res.end(body); };
   if (path === '/dist/search.js') return send(readFileSync(join(root, 'dist/search.js')), 'text/javascript');
   if (path.startsWith('/index/')) { const body = !broken && files[path.slice(7)]; if (body) return send(body, 'application/json'); }
   else if (path === '/fixture' || path === '/media/hail') return send(readFileSync(join(root, 'test/fixtures/search.html')), 'text/html');
-  else if (path === '/media') return send(site['/media'].replace('</main>', talk('brand-new', 'Fresh Bread', 'Sermon', 'Guest', '', 'December 20, 2026') + '</main>').replace('Rest<', 'Rest for the Tired<'), 'text/html');
+  else if (path === '/media') return setTimeout(() => send(site['/media'].replace('</main>', talk('brand-new', 'Fresh Bread', 'Sermon', 'Guest', '', 'December 20, 2026') + '</main>').replace('Rest<', 'Rest for the Tired<'), 'text/html'), slow);
   else if (site[path]) return send(site[path], 'text/html');
   res.writeHead(404); res.end();
 }).listen(0);
@@ -92,7 +92,17 @@ async function fresh() {
 }
 console.log('browser');
 const p = await fresh();
-await test('loads nothing until opened', async () => assert.deepEqual(p.requests.filter((r) => r.startsWith('/index') || r === '/media'), []));
+await test('preloads the index and the newest items before it is opened', async () => {
+  await p.waitForResponse((r) => r.url().endsWith('/media')).catch(() => {});
+  assert.deepEqual(['/index/records.json', '/media'].filter((u) => !p.requests.includes(u)), []);
+});
+await test('opened early on a slow connection, the first list is already the right one', async () => {
+  slow = 700; const s = await fresh();
+  await s.evaluate((sel) => { window.firsts = []; new MutationObserver(() => { const t = document.querySelector(sel); if (t) window.firsts.push(t.textContent); }).observe(document.querySelector('dialog'), { childList: true, subtree: true }); }, TITLES);
+  await s.open(); await s.waitForTimeout(1200); slow = 0;
+  assert.deepEqual([...new Set(await s.evaluate(() => window.firsts))], ['Fresh Bread']);
+  await s.close();
+});
 await test('opens from the button, focuses the field, locks the page, shows the latest', async () => {
   await p.open();
   assert.equal(await p.evaluate(() => document.activeElement.type), 'search');
