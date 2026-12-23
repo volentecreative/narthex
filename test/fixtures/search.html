@@ -11,6 +11,7 @@
 <button id="trigger" type="button" vci-search="open" commandfor="s" command="show-modal">Search</button>
 <input id="other" aria-label="Another field">
 <dialog id="s" vci-search="modal" vci-search-index="/index" closedby="any" aria-label="Search">
+  <button type="button" vci-search="close">Close</button>
   <form><input vci-search="input" type="search" aria-label="Search"></form><button type="button" vci-search="clear" hidden>Clear</button>
   <button type="button" vci-search="filter" vci-search-value="all">All</button><button type="button" vci-search="filter" vci-search-value="sermon">Sermons</button>
   <button type="button" vci-search="filter" vci-search-value="article">Articles</button><button type="button" vci-search="filter" vci-search-value="person">People</button>

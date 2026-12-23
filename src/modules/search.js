@@ -9,6 +9,7 @@
  *   vci-search="modal"      the host: a native <dialog> (Webflow's Modal), or
  *                           narthex's vci-modal="dialog" with a vci-modal-key
  *   vci-search="open"       a button that opens it
+ *   vci-search="close"      optional; a button in a native <dialog> that closes it
  *   vci-search="input"      the field
  *   vci-search="clear"      optional; hidden while the field is empty
  *   vci-search="filter"     buttons; vci-search-value = all | <type id>. The
@@ -476,12 +477,12 @@ window.vci.define('search', function (vci) {
   }
   d.addEventListener(vci.prefix + ':modal:open', function (e) { if (host() && e.target === host()) opened(); });
   d.addEventListener(vci.prefix + ':modal:close', function (e) { if (host() && e.target === host()) closed(); });
-  // Browsers without button commands (Safari before 26.2) open it here.
+  // Browsers without button commands (Safari before 26.2) open and close it here.
   d.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest(ROLE('open'));
+    var b = e.target.closest && e.target.closest(ROLE('open') + ',' + ROLE('close'));
     if (!b || !native(host()) || (b.commandForElement && b.commandForElement === host())) return;
     e.preventDefault();
-    open();
+    if (vci.role(b, 'search') === 'close') close(); else open();
   });
 
   function warm(e) {

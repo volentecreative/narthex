@@ -122,6 +122,7 @@ await test('no results, clear, Escape unlocks', async () => {
   await q.keyboard.press('Escape');
   await q.waitForFunction(() => document.body.style.overflow === '');
 });
+await test('the close button', async () => { await q.click('#trigger'); await q.click('[vci-search="close"]'); await q.waitForFunction(() => !document.querySelector('dialog').open); });
 await test('/ opens it, but not while typing elsewhere', async () => {
   await q.focus('#other'); await q.keyboard.press('/');
   assert.equal(await q.$eval('dialog', (d) => d.open), false);
@@ -132,7 +133,7 @@ await test('GA4 events, with contact details redacted', async () => {
   await q.search('hail'); await q.keyboard.press('Escape'); await q.click('#trigger'); await q.search('me@example.com'); await q.keyboard.press('Escape');
   await q.waitForFunction(() => events.some((e) => e[1].search_term === '(redacted)'));
   const events = await q.evaluate(() => window.events);
-  assert.deepEqual(events.filter((e) => e[0] === 'search_open').map((e) => e[1].method), ['button', 'shortcut', 'button']);
+  assert.deepEqual(events.filter((e) => e[0] === 'search_open').map((e) => e[1].method), ['button', 'button', 'shortcut', 'button']);
   assert.ok(events.some((e) => e[0] === 'search' && e[1].search_term === 'hail' && e[1].results_count === 1));
   assert.doesNotMatch(JSON.stringify(events), /example\.com/);
 });
